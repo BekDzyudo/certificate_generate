@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import * as XLSX from 'xlsx'
-import jsPDF from 'jspdf'
 import JSZip from 'jszip'
 import { saveAs } from 'file-saver'
 import {
   getField,
   renderCertificateToCanvas,
-  canvasToPngBlob,
   sanitizeFileName,
+  encodePdfBlobWithinLimit,
+  encodePngBlobWithinLimit,
 } from '../certificateRenderer'
 
 export default function BulkGenerate() {
@@ -76,25 +76,23 @@ export default function BulkGenerate() {
           )
 
           if (outputFormat === 'pdf' || outputFormat === 'both') {
-            const imgData = canvas.toDataURL('image/png')
-            const pdf = new jsPDF({
-              orientation: canvas.width > canvas.height ? 'landscape' : 'portrait',
-              unit: 'px',
-              format: [canvas.width, canvas.height],
-            })
-            pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height)
-            zip.file(`${baseName}.pdf`, pdf.output('blob'))
+            const pdfBlob = await encodePdfBlobWithinLimit(canvas)
+            zip.file(`${baseName}.pdf`, pdfBlob)
           }
 
           if (outputFormat === 'png' || outputFormat === 'both') {
-            const pngBlob = await canvasToPngBlob(canvas)
+            const pngBlob = await encodePngBlobWithinLimit(canvas)
             zip.file(`${baseName}.png`, pngBlob)
           }
 
           setProgress(Math.round(((i + 1) / total) * 100))
         }
 
-        const zipBlob = await zip.generateAsync({ type: 'blob' })
+        const zipBlob = await zip.generateAsync({
+          type: 'blob',
+          compression: 'DEFLATE',
+          compressionOptions: { level: 9 },
+        })
         saveAs(zipBlob, 'sertifikatlar.zip')
         alert('Barcha sertifikatlar muvaffaqiyatli yaratildi!')
       } catch (err) {
@@ -158,7 +156,10 @@ export default function BulkGenerate() {
 
       <div className="format-section upload-box">
         <h3>3. Chiqish formati</h3>
-        <p className="format-hint">ZIP ichida bir yoki ikki xil kengaytma bo‘lishi mumkin.</p>
+        <p className="format-hint">
+          ZIP ichida bir yoki ikki xil kengaytma bo‘lishi mumkin. Har bir alohida PDF/PNG fayl ~2 MB
+          dan oshmaydi (zarur bo‘lsa sifat/miqyos avtomatik moslanadi).
+        </p>
         <div className="format-options" role="radiogroup" aria-label="Chiqish formati">
           <label className="format-option">
             <input

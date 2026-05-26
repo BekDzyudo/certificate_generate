@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import jsPDF from 'jspdf'
 import { saveAs } from 'file-saver'
 import {
   renderCertificateToCanvas,
-  canvasToPngBlob,
   sanitizeFileName,
+  encodePdfBlobWithinLimit,
+  encodePngBlobWithinLimit,
 } from '../certificateRenderer'
 
 export default function CertificateEdit() {
@@ -57,16 +57,10 @@ export default function CertificateEdit() {
       const nameBase = sanitizeFileName(fio.trim() || 'tahrir')
 
       if (outputFormat === 'pdf') {
-        const imgData = canvas.toDataURL('image/png')
-        const pdf = new jsPDF({
-          orientation: canvas.width > canvas.height ? 'landscape' : 'portrait',
-          unit: 'px',
-          format: [canvas.width, canvas.height],
-        })
-        pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height)
-        saveAs(pdf.output('blob'), `${nameBase}.pdf`)
+        const pdfBlob = await encodePdfBlobWithinLimit(canvas)
+        saveAs(pdfBlob, `${nameBase}.pdf`)
       } else {
-        const blob = await canvasToPngBlob(canvas)
+        const blob = await encodePngBlobWithinLimit(canvas)
         saveAs(blob, `${nameBase}.png`)
       }
 
